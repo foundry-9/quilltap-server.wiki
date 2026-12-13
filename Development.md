@@ -1,0 +1,524 @@
+<!-- quilltap-wiki-mirror: docs/developer/DEVELOPMENT.md -->
+> This page is mirrored from [`docs/developer/DEVELOPMENT.md`](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/DEVELOPMENT.md) in the main repository. Edit it there: changes made on the wiki are overwritten by the next sync.
+
+# Development Guide
+
+This document covers the development setup and project structure for Quilltap.
+
+## Project Structure
+
+```text
+quilltap/
+├── app/                      # Next.js App Router entry point
+│   ├── api/                  # Versioned REST API (mostly under api/v1/)
+│   ├── about/                # About page
+│   ├── aurora/               # Character UI (was /characters)
+│   ├── calliope/             # The Atelier theme editor
+│   ├── characters/           # Legacy redirect to /aurora
+│   ├── chats/                # Legacy redirect to /salon
+│   ├── custom-tools/         # Pascal's Workbench (custom pseudo-tool editor)
+│   ├── dashboard/            # Dashboard / home
+│   ├── files/                # Files browser
+│   ├── foundry/              # Legacy redirect to /settings
+│   ├── generate-image/       # Standalone image-generation page
+│   ├── personas/             # User persona management
+│   ├── photos/               # Character photo gallery
+│   ├── profile/              # User profile
+│   ├── projects/             # Legacy redirect to /prospero
+│   ├── prospero/             # Projects / agentic UI (was /projects)
+│   ├── salon/                # Chat UI (was /chats)
+│   ├── scenarios/            # Scenario editing surface
+│   ├── scriptorium/          # Document stores UI
+│   ├── settings/             # The Foundry settings page: ten groups, search, persona lenses
+│   ├── setup/                # First-run setup wizard
+│   ├── styles/               # qt-* utility class stylesheets
+│   ├── tools/                # Tools admin / inspection
+│   ├── unlock/               # Locked-mode unlock screen
+│   ├── workspace/            # Tabbed two-pane workspace shell (the default surface)
+│   ├── globals.css           # Root styles and Tailwind imports
+│   ├── layout.tsx            # Root layout (providers, themes, fonts)
+│   └── page.tsx              # Public landing page
+├── components/               # Reusable UI components
+│   ├── agent-stream/         # Live tool-loop progress (AgentRunLog)
+│   ├── atlas/                # The Atlas: named-thing editors and pickers
+│   ├── brahma-console/       # Brahma Console surface
+│   ├── character/            # Character editor pieces
+│   ├── characters/           # Character list / cards
+│   ├── chat/                 # Salon: chat surface, Lexical composer, tool palette
+│   ├── code-editor/          # Prism-tokenized code editor
+│   ├── custom-tools/         # Pascal's Workbench pieces
+│   ├── dashboard/            # Dashboard cards
+│   ├── files/                # File pickers / file UI
+│   ├── help-chat/            # In-app help chat
+│   ├── homepage/             # Marketing / homepage components
+│   ├── image-profiles/       # Image-profile pieces (options panel, LoRAs, picker)
+│   ├── images/               # Image gallery and tile components
+│   ├── import/               # Import wizard pieces
+│   ├── inventory/            # Pascal's Inventory UI
+│   ├── item-browser/         # Browser shared by Wardrobe, Inventory and Atlas
+│   ├── layout/               # Layout shells, sidebars
+│   ├── library/              # The Library browser: one store browser, a view per screen
+│   ├── markdown-editor/      # Lexical-based editor wrapper
+│   ├── memory/               # Commonplace Book UI
+│   ├── new-chat/             # New-chat dialog and dropdowns
+│   ├── profile/              # User profile pieces
+│   ├── profiles/             # The one profile editor: shell, host, kind bodies
+│   ├── providers/            # React context providers
+│   ├── quick-hide/           # Concierge quick-hide UI
+│   ├── search/               # Search surface
+│   ├── settings/             # Settings card bodies (mapped by id in cards.tsx)
+│   ├── setup-wizard/         # First-run wizard pieces
+│   ├── startup/              # Startup / loading components
+│   ├── state/                # Client-side state components
+│   ├── tabs/                 # Tab navigation
+│   ├── terminal/             # Ariel terminal UI
+│   ├── theme-editor/         # Calliope Atelier pieces
+│   ├── tags/                 # Tag UI
+│   ├── tools/                # Tool palette / tool admin
+│   ├── ui/                   # Generic UI primitives (Avatar, Badge, Button, …)
+│   ├── wardrobe/             # Wardrobe / outfit pieces
+│   └── workspace/            # Workspace shell: panes, tab strip, toolbar bridge
+├── lib/                      # Domain logic and utilities (large; see lib/ for full list)
+│   ├── api/                  # Middleware + response helpers (createContextHandler, withActionDispatch, etc.)
+│   ├── api-keys/             # Pepper Vault API-key storage (Saquel)
+│   ├── agent-runs/           # Registry and log lines for live tool loops
+│   ├── atlas/                # The Atlas: named things per tier (location, pool, matching, prompt section)
+│   ├── auth/                 # Single-user session
+│   ├── background-jobs/      # Job queue + forked child worker (see BACKGROUND_JOBS_CHILD.md)
+│   ├── backup/               # Backup / restore logic
+│   ├── brahma-console/       # Brahma: character-less LLM surface + read-only SQL
+│   ├── calliope/             # Atelier theme-editing assistant
+│   ├── characters/           # Character repository binding, vault layout table (vault/layout.ts), archive/rehydrate
+│   ├── chat/                 # Salon: context-manager, turn-manager, tool execution
+│   ├── database/             # SQLite connection management (encrypted)
+│   ├── doc-edit/             # Document Mode core (open / save / rename / delete)
+│   ├── doc-references/       # `#` document references in the composer
+│   ├── documents/core/       # The one read / write / rename / delete / create path for store documents
+│   ├── embedding/            # Embedding providers and helpers
+│   ├── encryption.ts         # Crypto primitives
+│   ├── export/               # .qtap export
+│   ├── file-storage/         # Local-filesystem storage manager
+│   ├── foundry/              # Subsystem definitions and hub helpers
+│   ├── help/, help-chat/, help-guide/  # User-help docs and in-app help chat
+│   ├── image-gen/            # Image generation pipeline (Lantern)
+│   ├── import/               # .qtap and SillyTavern import
+│   ├── inventory/            # Pascal's Inventory: per-tier objects, equip, refs, prompt section
+│   ├── llm/                  # LLM utilities (formatting, pricing, streaming, logging)
+│   ├── logger.ts, logging/   # Centralized logger
+│   ├── memory/               # Commonplace Book (memory + embeddings)
+│   ├── mount-index/          # Scriptorium mount-points and document-store index
+│   ├── pascal/               # Pascal the Croupier: custom-tool loading, rolls, side effects
+│   ├── plugins/              # Plugin registry and loader
+│   ├── post-office/          # Suparṇā: inter-character mail
+│   ├── progressions/         # Character progressions: derivation engine and prompt section
+│   ├── prompts/              # Built-in system-prompt templates
+│   ├── query/                # TanStack Query keys, fetcher, provider
+│   ├── realtime/             # Invalidation bus, WebSocket handler, topic map (hints only, never data)
+│   ├── repositories/         # DB repositories (single source of truth for tables)
+│   ├── schemas/              # Zod schemas and TS types
+│   ├── scriptorium/          # Document-store helpers
+│   ├── share-utils.ts        # The one door to navigator.share and the shell's share bridge
+│   ├── search-replace/       # Bulk search-and-replace tool support
+│   ├── services/             # Cross-cutting services (host-notifications, librarian-notifications, chat-message, …)
+│   ├── sillytavern/          # SillyTavern card import/export
+│   ├── settings/             # Settings-card registry and settings links (registry.ts, hrefs.ts)
+│   ├── tags/, tokens/, validation/  # Misc utilities
+│   ├── terminal/             # Ariel: PTY terminal sessions
+│   ├── themes/               # Theme registry + bundle loader + Ed25519 crypto
+│   ├── tools/                # LLM tool definitions and handlers (doc_*, self_inventory, search, …)
+│   ├── wardrobe/             # Wardrobe / outfit logic
+│   └── workspace/            # Workspace tab model, deep-link → tab resolution
+├── help/                     # User documentation (Markdown, built to MessagePack)
+├── migrations/               # Database migration scripts and migration-only files
+├── plugins/                  # Plugin source code
+│   └── dist/                 # Each plugin: its source, manifest and built index.js (loaded at runtime)
+├── packages/                 # Published npm packages (plugin development, the CLI)
+│   ├── plugin-sdk/           # The plugin SDK (@quilltap/plugin-sdk)
+│   └── quilltap/             # The quilltap CLI (npx quilltap)
+├── themes/                   # Bundled and built themes
+│   └── bundled/              # 6 .qtap-theme bundles (art-deco, earl-grey, great-estate, madmans-box, old-school, rains)
+├── hooks/                    # Custom React hooks
+├── types/                    # TypeScript type augmentations
+├── __tests__/                # Jest test files (unit and integration)
+├── __mocks__/                # Test mocks for auth, providers, etc.
+├── docs/                     # Documentation (API, deployment, backup guides)
+│   └── developer/features/   # Feature roadmap (with completed/ subdir)
+├── docker/                   # Docker configuration (entrypoint script)
+├── first-startup/            # First-startup helper assets
+├── scripts/                  # Utility scripts (migrations, cleanup, builds)
+├── public/                   # Static assets (icons, manifest, schemas)
+├── website/                  # Website assets (images, splash graphics)
+├── logs/                     # Application log files (created when LOG_OUTPUT includes file; git-ignored)
+├── Dockerfile                # Production Docker build
+├── Dockerfile.ci             # CI Docker build
+├── server.ts                 # Custom Node server (`npm run dev`): serves Next.js and hosts the WebSocket upgrades
+├── proxy.ts                  # Local HTTPS proxy helper for dev (Next.js 16+: middleware lives here, not middleware.ts)
+├── instrumentation.ts        # Next.js instrumentation hook
+├── jest.config.ts            # Jest unit test configuration
+├── jest.integration.config.ts # Jest integration test configuration
+├── tailwind.config.ts        # Tailwind CSS configuration
+├── eslint.config.mjs         # ESLint configuration
+├── eslint-quilltap-plugin.js # Project-local ESLint rules (e.g., the "Quilltap" spelling rule)
+├── quilltap-spelling.js      # The "Quilltap" misspelling pattern, shared by the ESLint rule and the repo-wide sweep
+├── knip.json                 # Knip dead-code config
+├── tsconfig.json             # TypeScript configuration
+└── package.json              # Dependencies and npm scripts
+```
+
+## Development Workflow
+
+### Prerequisites
+
+- **Node.js 24+** (LTS)
+- **SQLite with ChaCha20-Poly1305 encryption** (automatic with better-sqlite3-multiple-ciphers, from SQLite3 Multiple Ciphers) — note that the standard `sqlite3` CLI cannot open Quilltap's encrypted database files; use `npx quilltap db` for direct database access
+- **File storage**: Local filesystem
+
+### Running Locally
+
+```bash
+# Install dependencies
+npm install
+
+# Build plugins (required before first run)
+npm run build:plugins
+
+# Start the development server
+npm run dev
+
+```
+
+The application will be available at [http://localhost:3000](http://localhost:3000)
+
+The server binds `127.0.0.1` unless `QUILLTAP_HOST` / `--host` says otherwise (the Docker image sets `QUILLTAP_HOST=0.0.0.0`, and `HOSTNAME` beside it). `HOSTNAME` alone counts only when it holds an IP address or `localhost`, so a shell that exports the machine's name does not move the bind (`lib/net/bind-address.ts`). Every API request and WebSocket upgrade passes one origin gate (`checkRequestOrigin`, `lib/api/request-origin.ts`): an unknown `Host` is refused, so testing from another device or a custom host name means adding it to `QUILLTAP_ALLOWED_HOSTS` (or `BASE_URL`). There are no CORS headers. See [help/network-access.md](https://github.com/foundry-9/quilltap-server/blob/main/help/network-access.md).
+
+### Running with Docker
+
+```bash
+# Run from Docker Hub
+docker run -d --name quilltap -p 3000:3000 -v ~/.quilltap:/app/quilltap foundry9/quilltap
+
+# View logs
+docker logs -f quilltap
+```
+
+A container can only see host paths bound into it at creation. Database-backed
+document stores live in the data directory and ride along, but **filesystem and
+Obsidian stores point anywhere on the host and need their own binds** — without
+them the store lists its folders (that listing comes from the cached mount index)
+while every operation touching real bytes fails. `npm run start:docker`
+enumerates the instance's filesystem stores and binds each path-identically;
+`--instance NAME` resolves the data directory from the instance registry (and
+unlocks an encrypted instance for enumeration), `--recreate` replaces an existing
+container (binds are fixed at creation, so this is the only way to change them),
+and `--no-store-mounts` opts out. To inspect or hand-assemble the plan:
+
+```bash
+npx quilltap stores docker-mounts --format args
+```
+
+See [CLI.md](CLI#the-bind-planner) for the planner's rules (collapsed duplicates,
+nested-path drops, skipped non-existent paths, and the Windows refusal).
+
+### Running with the Desktop App (Electron)
+
+The Quilltap desktop app (Electron shell) lives in a separate repository. This repo produces a standalone tarball that the Electron shell consumes. See `npm run build:standalone` for details.
+
+### Testing
+
+```bash
+# Run all tests (unit + integration)
+npm test
+
+# Run unit tests only
+npm run test:unit
+
+# Run integration tests only
+npm run test:integration
+
+# Run tests in watch mode
+npm run test:watch
+
+# Run tests with coverage
+npm run test:coverage
+```
+
+### Type Checking
+
+```bash
+# Check for TypeScript errors (faster than full build)
+npx tsc
+
+# Type-check __tests__/ and scripts/ against scripts/typecheck-tests.baseline.json,
+# which may only shrink. It is empty as of 4.18, so any test type error fails.
+npm run typecheck:tests
+
+# After fixing test type errors, lower the baseline and commit it
+npm run typecheck:tests -- --update
+
+# Full build including plugins
+npm run build
+```
+
+### Linting
+
+```bash
+# Check for lint errors
+npm run lint
+
+# Fix auto-fixable lint errors
+npm run lint:fix
+```
+
+Both scripts run ESLint and then `scripts/check-quilltap-spelling.mjs`, a
+repo-wide sweep for the "Quilltap" misspelling. ESLint only sees files it parses
+(JS/TS), so the sweep is what covers markdown, JSON, YAML, shell, and CSS — where
+the ESLint rule reports nothing at all. It scans tracked and new-but-not-ignored
+files; deliberate occurrences go in `ALLOWED_PATHS` in that script, or carry a
+`quilltap-spelling-exception` marker on the line.
+
+`npm run lint` runs a third gate, `scripts/check-qt-classes.mjs`, which fails the
+build on any `qt-*` class that resolves to no rule at all. It covers the four
+utility families (`qt-bg-`, `qt-text-`, `qt-border-`, `qt-shadow-`) plus any
+`qt-*` token carrying a variant prefix — `hover:qt-bg-muted` is not "`qt-bg-muted`
+on hover" but an undefined class name, since Tailwind generates variants only for
+utilities it knows about and anything declared inside `@layer utilities` is
+invisible to it. Every state form has to be written out by hand in
+`app/styles/qt-components/_utilities.css`. A bare class in `app/` or
+`components/` markup (`qt-card` and friends) must be defined by the app's CSS (a
+`::highlight(qt-…)` name counts), be a catalogued theme hook or state class
+(`lib/themes/hooks/`), or be listed in the script's `MARKERS` with a reason — an
+anchor with no look of its own. A marker that is no longer written, or has since
+been defined or catalogued, fails too. The script reads the hook catalogue, so it
+runs under `tsx`. `lint:fix` does not run this check — use `npm run lint` before
+committing.
+
+`npm run lint` also runs the remaining project gates: `check-css-vars.mjs`, `check-modal-shell.mjs`, the four theme checks (`check-theme-hooks.ts`, `check-theme-variables.ts`, `check-theme-references.ts`, `check-theme-contrast.ts --check`), and two staleness checks for generated CLI files (`build-cli-theme-engine.mjs --check`, `build-cli-migrations.mjs --check`). When the last two fail, rebuild with `npm run build:cli-theme-engine` or `npm run build:cli-migrations`.
+
+### Building Plugins
+
+Plugins must be built before running the application:
+
+```bash
+# Build all plugins
+npm run build:plugins
+```
+
+When you change a plugin, run `npm run build:plugins` and commit the rebuilt bundle with the source. Bundled plugins have no version of their own: the build stamps every `manifest.json` with the host's version (`4.17.0` for all of 4.17-dev), so there is nothing to bump. `npm run lint` runs `tsx scripts/build-plugins.ts --check` and fails, naming the files, when a committed bundle or manifest is stale.
+
+`npm run build:plugins` (`scripts/build-plugins.ts`, with the work in `scripts/lib/plugin-build.ts`) type-checks every plugin once with `tsc -p plugins/tsconfig.json` and fails on any error; the root `npx tsc` excludes `plugins/`, so this is the only check of plugin types. It then bundles every plugin in one esbuild call from the root `node_modules`: a third-party package a plugin imports is a root `devDependencies` entry, listed for that plugin in `VENDOR_PACKAGES`, and the build refuses any other import. `--only <dir>…` bundles only the named plugins. The build refuses to run while any `plugins/dist/*/node_modules` exists; remove them with `rm -rf plugins/dist/*/node_modules`. A new plugin needs only `manifest.json` and `index.ts` (with its other sources beside it) in a `plugins/dist/qtap-plugin-<name>/` directory.
+
+## Data Storage
+
+### SQLite Database
+
+All application data is stored in SQLite, encrypted at rest using **ChaCha20-Poly1305**, the default cipher of SQLite3 Multiple Ciphers (via the `better-sqlite3-multiple-ciphers` driver, aliased as `better-sqlite3` throughout the codebase). Every database file is encrypted on disk — neither the standard `sqlite3` command-line tool nor `sqlcipher` can open these files. (Some identifiers, such as `applySqlcipherKey`, still say "SQLCipher" for historical reasons.) Use the built-in CLI subcommand instead:
+
+```bash
+# List tables
+npx quilltap db tables
+
+# Run a SQL query
+npx quilltap db sql "SELECT COUNT(*) FROM characters;"
+
+# Interactive REPL
+npx quilltap db repl
+
+# Query the LLM logs database
+npx quilltap db tables --database logs
+
+# Use a custom data directory
+npx quilltap db tables --data-dir /path/to/data
+```
+
+The encryption key is stored in a `.dbkey` file in the `data/` subdirectory alongside the database files. **Back up the `.dbkey` file alongside your database** — without it, the database cannot be decrypted. An optional passphrase (locked mode) can be set via environment variable to further protect the key file.
+
+Quilltap actually maintains **three separate encrypted SQLite databases** alongside the main `quilltap.db`:
+
+- **`quilltap.db`** — primary application database (users, characters, chats, messages, files, tags, memories, projects, folders, wardrobe, outfit presets, connection/embedding/image profiles, prompt and roleplay templates, provider models, jobs, plugin configs, vector indices, etc.)
+- **`quilltap-llm-logs.db`** — append-only LLM request/response logs
+- **`quilltap-mount-index.db`** — Scriptorium mount-point and document-store index (mount points, files, folders, blobs, chunks, project links)
+
+Schemas drift fast and there are 30+ tables across these three databases, so the canonical schema reference lives in **[DDL.md](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/DDL.md)** — keep that file up-to-date when migrations land. A quick sense of the moving parts:
+
+- **users** — single-user account
+- **characters / character_plugin_data / wardrobe_items / outfit_presets** — the Aurora character model
+- **chats / chat_messages / chat_documents / conversation_annotations / conversation_chunks** — Salon state (instance-wide preferences are `instance_settings` keys)
+- **memories** — Commonplace Book entries (with `aboutCharacterId` for cross-character relationships)
+- **projects / folders** — Prospero project tree
+- **files** — file metadata pointing into the local-filesystem file store
+- **api_keys** — Pepper Vault (Saquel)
+- **connectionProfiles / embeddingProfiles / imageProfiles / providerModels** — provider configuration
+- **promptTemplates / roleplayTemplates** — prompt / roleplay format templates
+- **background_jobs / embedding_status** — Prospero job queue
+- **tfidf_vocabularies** — TF-IDF search vocabularies (memory vectors live on `memories.embedding`)
+- **plugin_configs / instance_settings / quilltap_meta / migrations_state / migrations_metadata** — instance plumbing
+- **help_docs** — built MessagePack help index
+
+The SQLite database file location depends on platform:
+
+| Environment | Database Path                                                              |
+| ----------- | -------------------------------------------------------------------------  |
+| **Linux**   | `~/.quilltap/data/quilltap.db`                                             |
+| **macOS**   | `~/Library/Application Support/Quilltap/data/quilltap.db`                  |
+| **Windows** | `%APPDATA%\Quilltap\data\quilltap.db`                                      |
+| **Docker**  | `/app/quilltap/data/quilltap.db`                                           |
+
+Override with `QUILLTAP_DATA_DIR` (non-Docker environments).
+
+### File Storage
+
+Files are stored on the local filesystem only — S3 and other remote backends were retired in v4.x.
+
+- Files live in the platform-specific `files/` directory (e.g., `~/.quilltap/files/` on Linux, `~/Library/Application Support/Quilltap/files/` on macOS)
+- No additional configuration required
+- Scriptorium document stores live alongside the file store and are indexed in `quilltap-mount-index.db`
+
+## Plugin Development
+
+Plugins are self-contained modules in `plugins/dist/qtap-plugin-*/` (source and built bundle side by side) that provide:
+
+- **LLM Providers** - Connect to AI services (OpenAI, Anthropic, Grok, Google, Ollama, OpenRouter, OpenAI-compatible)
+- **Embedding Providers** - Vector embeddings for memory and semantic search (e.g., the bundled `builtin-embeddings` plugin)
+- **Search Providers** - Web search backends for the `web_search` tool (e.g., `search-serper`, `search-brave`)
+- **Tool Providers** - Custom LLM tools (e.g., the `mcp` connector for Model Context Protocol servers)
+- **System Prompts** - Custom system prompt templates for characters
+- **Roleplay Templates** - Message formatting templates
+- **Themes** - Visual theme packs (deprecated as plugins; use `.qtap-theme` bundles instead)
+
+See [plugins/README.md](https://github.com/foundry-9/quilltap-server/blob/main/plugins/README.md) for the plugin developer guide.
+
+### Theme Development
+
+Themes are version 2 `.qtap-theme` bundles — a manifest, a tokens document, optional custom CSS, fonts, icons and images, zipped. No npm, esbuild, or TypeScript. Version 1 bundles and npm theme plugins are refused.
+
+Make one in Calliope's Atelier (**Settings → Appearance → Design a theme**, `/calliope`). For a text editor, the CLI writes the same blank theme the Atelier starts a draft from:
+
+```bash
+# Write a blank theme bundle to ./my-theme/
+npx quilltap themes create "My Theme"
+```
+
+Manage themes via CLI:
+
+```bash
+npx quilltap themes list                    # List all installed themes
+npx quilltap themes validate ./my-theme     # Validate a bundle directory or .qtap-theme file
+npx quilltap themes install my.qtap-theme   # Install a bundle
+npx quilltap themes export earl-grey        # Export any theme as a bundle
+npx quilltap themes search "dark"           # Search registries
+```
+
+The CLI validates with the app's own engine (`packages/quilltap/lib/theme-engine.generated.js`, rebuilt by `npm run build:cli-theme-engine`; lint fails when it is stale).
+
+Bundled themes ship in `themes/bundled/`. User-installed themes go to `<dataDir>/themes/<themeId>/`.
+
+See [THEME_DEVELOPMENT.md](Theme-Development) for the authoring guide, [THEME_TOKENS.md](Theme-Tokens) for every token and [THEME_HOOKS.md](Theme-Hooks) for every hook.
+
+## Logging
+
+The application uses a centralized logging system configurable via environment variables:
+
+- `LOG_LEVEL` - `error`, `warn`, `info`, `debug` (default: `info`)
+- `LOG_OUTPUT` - `console`, `file`, or `both` (default: `console`)
+- `LOG_FILE_PATH` - Directory for log files (default: `./logs`)
+
+In development, logs are written to `logs/combined.log` and `logs/error.log`. Use standard logging tools to tail and search these files.
+
+## Checklist before release
+
+Walk this before every release. In Claude Code, `/release-checklist` walks it: a coordinator hands each step to a subagent (or runs it itself where it needs you), keeps a ledger in `.claude/release-checklist/ledgers/<version>.md`, and stops for you where a step needs a decision, a key or an `npm publish`. `/release-checklist <step>` runs one step by the name in bold below. The full instructions for each step are in [.claude/release-checklist/](https://github.com/foundry-9/quilltap-server/tree/main/.claude/release-checklist); the order is set in [the coordinator](https://github.com/foundry-9/quilltap-server/blob/main/.claude/commands/release-checklist.md), and this list follows it.
+
+0. **bug-hunt** (optional) — Hunt for unreported bugs across the whole codebase, area by area, and verify each finding. It finds only; the next step decides.
+1. **bugs** — Look at every open bug, work out which can be fixed now, and decide what to do with each: fix it in this release, defer it or close it.
+2. **deps** — Update every dependency to the latest version its range allows (`/npm-update-deps`), across the root project, the packages and the CLI (bundled plugins take their dependencies from the root), and prove nothing broke, so that everything after this is tested on the versions that ship.
+3. **file-provider** — Unless we're implementing an interface or an instance of a generic provider of some kind, we should never directly access the filesystem in this app; we should be using our generic file provider for that
+4. **api-standard** — Ensure that API endpoints adhere to the `/api/v{version}/{entityname}` standard (currently `/api/v1/{entityname}`), with only these non-versioned exceptions: `/api/health`, `/api/plugin-routes/[...path]`, and `/api/themes/*`.
+5. **dead-code** — Run a test for dead code and remove it, and find stubs and `TODO` code left behind. Use `npx knip` if it's helpful. We have a [dead code report](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/DEAD_CODE_REPORT.md) (in the same directory) and that should be updated.
+6. **debug-logging** — Ensure that the debug logging we always create for new work has been removed unless we still need it.
+7. **qt-classes** — Verify that new UI components that were created adhere to the standard of using `qt-*` theme utility classes
+8. **plugins** — As much as possible, plugins should be self-contained or use `@quilltap/plugin-sdk` to access Quilltap internals; even distributed plugins in `plugins/dist/` should use these, since these plugins are models to independent plugin developers
+9. **backup-restore** — Verify that the backup/restore system includes everything that can be backed up (usually everything but things that are so secret they need to be encrypted, like API keys)
+10. **cli** — Verify that documentation, completions, and tooling for the [Quilltap CLI](https://github.com/foundry-9/quilltap-server/tree/main/packages/quilltap) are up-to-date
+11. **tests** — Create unit tests to expand coverage for any new functionality, and test specifically for the bugs that were fixed when we apply bugfixes (to ensure there are no regression issues going forward). This comes after the steps above so that it covers what they changed.
+12. **packages** — If we updated any packages (in `packages/`), make sure that those are published to npmjs and properly installed in any NPM package.json files that exist throughout the application, including other packages and the primary one at the root level
+13. **ui** — Take a fresh look at the whole UI and its look-and-feel under every bundled theme, in light and dark mode, and verify it meets WCAG 2.2 Level AA (contrast, keyboard and focus, accessible names, reflow, colour-only cues)
+14. **verify** — Run lint, both type-checks, the full unit suite and the integration suites on the result of everything above, and make sure that lint/test/build in Github Actions are working
+15. **startup** — Start a brand-new instance and use it end to end in the browser — first-run setup, the setup wizard with real API keys, a first chat, memory, character creation, tools, projects, images, backup/restore and a restart — and fix whatever a new user would trip over
+16. **docs** — Check the following files to be sure they are up-to-date:
+    - [README](https://github.com/foundry-9/quilltap-server/blob/main/README.md)
+    - [Changelog](https://github.com/foundry-9/quilltap-server/blob/main/docs/CHANGELOG.md)
+    - [API Documentation](API)
+    - [Developer Documentation](Development)
+    - [Claude instructions](https://github.com/foundry-9/quilltap-server/blob/main/CLAUDE.md) and the [developer rules](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/rules/README.md) it points at
+    - [About Page](https://github.com/foundry-9/quilltap-server/blob/main/app/about/AboutView.tsx)
+17. **release-notes** — Write the [release notes for this release](https://github.com/foundry-9/quilltap-server/tree/main/docs/releases), or bring an existing draft up to date. They **MUST EXIST FOR PRODUCTION RELEASE** and must match the version number in package.json exactly, or the version we are going to release at any rate
+18. Run the **verify** step again if anything but docs changed after it, and review what is still open.
+
+## Git and Github release instructions
+
+Releases are cut with [`/tag-for-release`](https://github.com/foundry-9/quilltap-server/blob/main/.claude/commands/tag-for-release.md), in the owner's local checkout on `main` or `bugfix`, after the [checklist above](#checklist-before-release) has been walked (`/release-checklist`). It covers both the dev-to-release and the bugfix-to-release paths: the tree-copy onto `release`, the signed tag, the merge back into `main` and `bugfix`, the `rel/` anchor tag and the next dev and bugfix versions.
+
+Version fields (root `package.json`, `packages/quilltap/package.json` and the README badge) are written only by `scripts/update_version.sh`: with no argument on every commit, and with `--set <version>` in the release steps. Never edit them by hand or with `sed`; a second writer is how the CLI's version drifted from the app's (#527). `.github/workflows/release.yml` refuses a tag whose three fields disagree with it.
+
+`scripts/tag-release.sh` tags the current commit with its version and pushes the tag; it is how a dev build is sent to the release workflow.
+
+## Testing Your Changes
+
+1. Check for TypeScript errors: `npx tsc` and `npm run typecheck:tests`
+2. Run relevant tests: `npm run test:unit` and `npm run test:integration`
+3. Test the UI manually at `http://localhost:3000`
+4. Check application logs in `logs/combined.log`
+
+## Contributing
+
+1. Open an [issue](https://github.com/foundry-9/quilltap-server/issues) first to discuss major changes
+2. Fork the repository
+3. Create a feature branch
+4. Make your changes, recording them in [docs/CHANGELOG.md](https://github.com/foundry-9/quilltap-server/blob/main/docs/CHANGELOG.md) (plain English) and documenting anything user-visible in `help/*.md`
+5. Run `npx tsc`, `npm run typecheck:tests`, `npm run lint`, `npm run test:unit` and `npm run test:integration`
+6. Submit a [pull request](https://github.com/foundry-9/quilltap-server/pulls) against `main`
+
+### Reporting bugs
+
+Bugs are [GitHub issues](https://github.com/foundry-9/quilltap-server/issues/new?template=bug.yml) filed
+with the Bug form (`.github/ISSUE_TEMPLATE/bug.yml`) and cited as `#N` in commits, code comments and
+the changelog. A fix says `Fixes #N` in its commit message. Bugs 1–269 predate the move to GitHub: the old in-repo catalogue was removed in 4.13 and survives
+in git history ([bugs.md at dd200c695](https://github.com/foundry-9/quilltap-server/blob/dd200c695d4472ad4a268602b5a57e16dd09ca0d/docs/developer/bugs.md)). "Bug N" (no `#`) always means one of
+those; never mint a new one.
+
+### Proposing features
+
+Planned work is an [`enhancement` issue](https://github.com/foundry-9/quilltap-server/issues/new?template=enhancement.yml)
+filed with the Enhancement form (`.github/ISSUE_TEMPLATE/enhancement.yml`), whose sections follow the
+specs in [features/](https://github.com/foundry-9/quilltap-server/tree/main/docs/developer/features). A design too long for an issue stays a spec file there, and the issue
+links to it. See [rules/workflow.md](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/rules/workflow.md#filing-enhancements).
+
+## The GitHub wiki
+
+The [wiki](https://github.com/foundry-9/quilltap-server/wiki) carries a one-way copy of the developer
+guides. `WIKI_PAGES` in [`scripts/sync-wiki.ts`](https://github.com/foundry-9/quilltap-server/blob/main/scripts/sync-wiki.ts) lists the mirrored pages,
+their wiki names and the sidebar sections; the `Wiki sync` workflow
+(`.github/workflows/wiki-sync.yml`) runs it on every push to `main` that touches `docs/developer/` and
+pushes the result to the wiki. It can also be run by hand from the Actions tab.
+
+- **Edit the guide here, never on the wiki.** Each mirrored page starts with a marker comment and a
+  banner naming its source; the next sync overwrites any wiki edit.
+- **Links:** a link to another mirrored page becomes a wiki link; a link to anything else in the
+  repository becomes a GitHub link on `main` (`raw` for images). Code blocks and inline code are left
+  as written.
+- **What the sync owns:** the pages it lists, any page carrying its marker (deleted once it is no longer
+  listed), and `_Sidebar.md` while that carries the marker. `Home.md` and any page written on the wiki
+  itself are never touched.
+- **To publish another guide,** add it to `WIKI_PAGES`. To try a change locally, clone the wiki and run
+  `npx tsx scripts/sync-wiki.ts <wiki-checkout>`; it only writes files.
+
+## Additional Documentation
+
+- [API Documentation](API) - REST endpoints and authentication
+- [Database Abstraction](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/DATABASE_ABSTRACTION.md) - SQLite backend and data directory
+- [Deployment Guide](https://github.com/foundry-9/quilltap-server/blob/main/docs/DEPLOYMENT.md) - Production deployment patterns
+- [Backup & Restore Guide](https://github.com/foundry-9/quilltap-server/blob/main/docs/BACKUP-RESTORE.md) - Data backup procedures
+- [Plugin Developer Guide](https://github.com/foundry-9/quilltap-server/blob/main/plugins/README.md) - Creating plugins
+- [Database Encryption](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/DATABASE_ENCRYPTION.md) - ChaCha20-Poly1305 encryption architecture, .dbkey file management, and passphrase handling
+- [Background Jobs Child Process](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/BACKGROUND_JOBS_CHILD.md) - Child process architecture, IPC protocol, per-database write partitioning, and handler audit
+- [Roadmap](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/features/ROADMAP.md) - Planned features

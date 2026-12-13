@@ -1,0 +1,891 @@
+<!-- quilltap-wiki-mirror: docs/developer/TESTING_GUIDE.md -->
+> This page is mirrored from [`docs/developer/TESTING_GUIDE.md`](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/TESTING_GUIDE.md) in the main repository. Edit it there: changes made on the wiki are overwritten by the next sync.
+
+# Quilltap Testing Guide
+
+This guide documents testing conventions, patterns, and infrastructure for Quilltap unit tests.
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Test Infrastructure](#test-infrastructure)
+- [Writing Tests](#writing-tests)
+- [Mock Patterns](#mock-patterns)
+- [Test Organization](#test-organization)
+- [Grep-tests](#grep-tests)
+- [Type-checking tests](#type-checking-tests)
+- [Running Tests](#running-tests)
+- [Coverage](#coverage)
+- [Best Practices](#best-practices)
+
+## Overview
+
+Quilltap uses Jest for unit testing with the following goals:
+
+- **Comprehensive coverage** of business logic, utilities, and critical paths
+- **Fast execution** through effective mocking and parallelization
+- **Maintainable tests** using factories, centralized mocks, and clear patterns
+- **Gated before work lands:** [`/commit`](https://github.com/foundry-9/quilltap-server/blob/main/.claude/commands/commit.md) step 7 runs `npm run lint`, `npx tsc`, `npm run typecheck:tests`, `npm run test:unit` and `npm run test:integration`. CI (`.github/workflows/ci.yml`) runs lint and both type-checks on every push to and pull request into `main` and `bugfix`, the unit suite (plain on pull requests, under coverage on pushes) and the integration suites. A pull request that changes only docs skips the suites. The pre-commit hook runs no tests (see [Pre-commit Hook](#pre-commit-hook)).
+
+### Test Types
+
+- **Unit tests** (`__tests__/unit/`) - Test individual functions, classes, and modules in isolation
+- **Integration tests** (`__tests__/integration/` and any `*.integration.test.*`) - Test API routes, migrations and multi-module interactions against real SQLite, under `jest.integration.config.ts`
+  - A suite that needs the whole data layer (every migration, all three databases, `getRepositories()`) starts a throwaway instance with `startRealInstance` (`__tests__/helpers/real-instance.ts`) and copies the mock block from `__tests__/unit/lib/repositories/single-user-equivalence.integration.test.ts` (the real `better-sqlite3` by absolute path, the manager and repository factory unmocked, the checkpoint timers and instance lock stubbed). That suite's snapshot is the proof that the `userId` refactor phases change nothing a user sees.
+
+This guide focuses on **unit tests**.
+
+## Test Infrastructure
+
+### Configuration
+
+Tests are configured in [jest.config.ts](https://github.com/foundry-9/quilltap-server/blob/main/docs/jest.config.ts):
+
+- **Environment**: jsdom (for React component testing)
+- **Setup file**: [jest.setup.ts](https://github.com/foundry-9/quilltap-server/blob/main/docs/jest.setup.ts) - Global mocks and test utilities
+- **Integration suites**: [jest.integration.config.ts](https://github.com/foundry-9/quilltap-server/blob/main/docs/jest.integration.config.ts) adds [jest.integration.setup.ts](https://github.com/foundry-9/quilltap-server/blob/main/docs/jest.integration.setup.ts), which turns off the root `__mocks__/better-sqlite3.ts` stand-in, and maps a bare `better-sqlite3` to the real driver. CLI code run in-process under these suites gets the real driver even where the CLI's own `node_modules` is not installed (CI); it needs no per-file `jest.mock`.
+- **Coverage**: v8 provider with text, lcov, and json-summary reporters
+- **Transform**: Handles TypeScript, JSX, and ESM modules
+
+### Global Mocks
+
+[jest.setup.ts](https://github.com/foundry-9/quilltap-server/blob/main/docs/jest.setup.ts) provides mocked versions of:
+
+- **LLM Providers**: OpenAI, Anthropic, Google, AWS Bedrock
+- **Authentication**: Arctic, jose, openid-client
+- **Database**: MongoDB client and connections
+- **Storage**: File storage manager, vector store
+- **Infrastructure**: Session utilities, encryption, repositories
+
+These mocks are available in all tests automatically.
+
+### Test Fixtures
+
+Two critical fixture files power most tests:
+
+#### 1. [test-factories.ts](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/__tests__/unit/lib/fixtures/test-factories.ts)
+
+Factory functions for creating test data with sensible defaults:
+
+```typescript
+import { createMockCharacter, createMockChat, createMockMemory } from '../fixtures/test-factories'
+
+const character = createMockCharacter({
+  name: 'Test Character',
+  userId: 'user-123'
+})
+
+const chat = createMockChat({
+  characterIds: [character.id],
+  userId: 'user-123'
+})
+```
+
+Available factories:
+- `createMockCharacter()` - Character entities
+- `createMockChat()` - Chat sessions
+- `createMockMessage()` - Chat messages
+- `createMockMemory()` - Memory entities
+- `createMockProfile()` - User profiles
+- `createMockTag()` - Tags
+- `createMockFile()` - File metadata
+- `createMockExport()` / `createMockImport()` - Export/import data
+- `createMockSyncInstance()` - Sync configurations
+- And many more...
+
+**Best practice**: Always use factories instead of manually constructing test objects.
+
+#### 2. [mock-repositories.ts](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/__tests__/unit/lib/fixtures/mock-repositories.ts)
+
+Centralized repository mocking utilities:
+
+```typescript
+import { createMockUserRepositories, configureFindById } from '../fixtures/mock-repositories'
+
+const mockRepos = createMockUserRepositories()
+const character = createMockCharacter()
+
+configureFindById(mockRepos.charactersRepository, character)
+
+// Test code that calls charactersRepository.findById()
+```
+
+Available utilities:
+- `createMockUserRepositories()` - The user's repositories (characters, chats, tags, profiles, memories, files, LLM logs), shaped as the retired per-user container was
+- `createMockGlobalRepositories()` - Global/system repositories
+- `plainRepositoryMocks(global, user)` (`__tests__/helpers/plain-repository-mocks.ts`) - One `getRepositories()` mock from the two: the user mock's `findAll()`, `findApiKeyById()` and `findDefault()` answer the same base names, and its `getAllApiKeys()` and `llmLogs.countByUserId()` answer `getApiKeys()` and `llmLogs.count()` (no base method takes a `userId` since Phase 9). A method both mocks define and the code could reach either way throws, so the suite picks one
+- `configureFindById()` - Set up findById mock responses
+- `configureFindAll()` - Set up findAll/list mock responses
+- `configureCreate()` - Set up create mock responses
+- `configureUpdate()` - Set up update mock responses
+- `configureDelete()` - Set up delete mock responses
+
+## Writing Tests
+
+### File Structure
+
+Tests mirror the source structure with `.test.ts` or `.test.tsx` suffix:
+
+```
+Source:                         Test:
+lib/services/search.service.ts  __tests__/unit/lib/services/search.service.test.ts
+hooks/useDialogState.ts         __tests__/unit/hooks/useDialogState.test.ts
+components/chat/ChatInput.tsx   __tests__/unit/components/chat/ChatInput.test.tsx
+```
+
+### Basic Test Template
+
+```typescript
+/**
+ * Unit Tests for [Module Name]
+ * Tests lib/[path]/[module].ts
+ */
+
+import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals'
+
+// Import the module under test
+import { functionToTest } from '@/lib/module'
+
+// Import test utilities
+import { createMockCharacter } from '../fixtures/test-factories'
+
+// Mock dependencies that aren't globally mocked
+jest.mock('@/lib/logger', () => ({
+  logger: {
+    debug: jest.fn(),
+    info: jest.fn(),
+    warn: jest.fn(),
+    error: jest.fn()
+  }
+}))
+
+describe('Module Name', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+  })
+
+  describe('functionToTest', () => {
+    it('should handle normal case', () => {
+      const input = 'test input'
+      const result = functionToTest(input)
+      expect(result).toBe('expected output')
+    })
+
+    it('should handle edge case', () => {
+      const result = functionToTest(null)
+      expect(result).toBeNull()
+    })
+
+    it('should throw on invalid input', () => {
+      expect(() => functionToTest(undefined)).toThrow('Invalid input')
+    })
+  })
+})
+```
+
+### Testing Async Functions
+
+```typescript
+describe('asyncFunction', () => {
+  it('should resolve with result', async () => {
+    const result = await asyncFunction('param')
+    expect(result).toEqual({ success: true })
+  })
+
+  it('should reject on error', async () => {
+    await expect(asyncFunction('bad')).rejects.toThrow('Error message')
+  })
+})
+```
+
+### Testing with Repositories
+
+```typescript
+import { createMockUserRepositories, configureFindById } from '../fixtures/mock-repositories'
+import { createMockChat } from '../fixtures/test-factories'
+import { getChatWithCharacters } from '@/lib/services/chat.service'
+
+jest.mock('@/lib/repositories/factory', () => ({
+  getRepositories: jest.fn()
+}))
+
+describe('getChatWithCharacters', () => {
+  let mockRepos: ReturnType<typeof createMockUserRepositories>
+
+  beforeEach(() => {
+    mockRepos = createMockUserRepositories()
+    const { getRepositories } = require('@/lib/repositories/factory')
+    getRepositories.mockReturnValue(mockRepos)
+  })
+
+  it('should return chat with characters', async () => {
+    const chat = createMockChat()
+    const character = createMockCharacter()
+    
+    configureFindById(mockRepos.chatsRepository, chat)
+    configureFindAll(mockRepos.charactersRepository, [character])
+
+    const result = await getChatWithCharacters('chat-123', 'user-123')
+
+    expect(result).toEqual({
+      chat,
+      characters: [character]
+    })
+  })
+})
+```
+
+`jest.setup.ts` already mocks `@/lib/repositories/factory` for every test; a test's own `jest.mock` replaces it, and `jest.unmock` gives the real factory.
+
+**The repository locator follows the factory.** The document-store, vault and overlay modules (`lib/mount-index/database-store.ts`, `lib/characters/vault/*`, the store overlays, …) import `getRepositories` from `@/lib/repositories/locator`, not from the factory ([data-and-jobs.md](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/rules/data-and-jobs.md#repositories)). Both Jest configs map that module to `__mocks__/repositories-locator.ts`, which re-exports `getRepositories` and `getRepositoriesSafe` from `@/lib/repositories/factory`, so whatever a test does to the factory (an automock, a mock factory, the real one) is what those modules see. Mock the factory, never the locator. The mapper's pattern also matches the relative path next/jest's SWC transform rewrites an `@/` import to (`../repositories/locator`); it does not match `./locator` (the factory's own import) or `../../../../lib/repositories/locator`, which is how `__tests__/unit/lib/repositories/locator.test.ts` loads the real module.
+
+## Mock Patterns
+
+### Module Mocking
+
+Mock external dependencies at the top of test files:
+
+```typescript
+// Mock the logger
+jest.mock('@/lib/logger', () => ({
+  logger: {
+    debug: jest.fn(),
+    info: jest.fn(),
+    warn: jest.fn(),
+    error: jest.fn()
+  }
+}))
+
+// Mock a service module
+jest.mock('@/lib/services/other-service', () => ({
+  functionFromOtherService: jest.fn()
+}))
+```
+
+### Function Mocking
+
+```typescript
+const mockFunction = jest.fn()
+
+// Set return value
+mockFunction.mockReturnValue('result')
+
+// Set async return value
+mockFunction.mockResolvedValue({ data: 'result' })
+
+// Set error
+mockFunction.mockRejectedValue(new Error('Failed'))
+
+// Verify calls
+expect(mockFunction).toHaveBeenCalledWith('arg1', 'arg2')
+expect(mockFunction).toHaveBeenCalledTimes(1)
+```
+
+### Repository Mocking Pattern
+
+Standard pattern for mocking repository methods:
+
+```typescript
+const mockRepos = createMockUserRepositories()
+
+// Configure specific responses
+mockRepos.chatsRepository.findById = jest.fn().mockResolvedValue(createMockChat())
+mockRepos.charactersRepository.findAll = jest.fn().mockResolvedValue([createMockCharacter()])
+
+// Or use helper utilities
+configureFindById(mockRepos.chatsRepository, createMockChat())
+configureFindAll(mockRepos.charactersRepository, [createMockCharacter()])
+```
+
+### Testing API Routes
+
+```typescript
+import { NextRequest } from 'next/server'
+import { GET } from '@/app/api/v1/characters/route'
+import { createMockCharacter } from '../fixtures/test-factories'
+import { createMockUserRepositories } from '../fixtures/mock-repositories'
+
+jest.mock('@/lib/repositories/factory')
+jest.mock('@/lib/auth/session')
+
+describe('GET /api/v1/characters', () => {
+  let mockRepos: ReturnType<typeof createMockUserRepositories>
+
+  beforeEach(() => {
+    mockRepos = createMockUserRepositories()
+    const { getRepositories } = require('@/lib/repositories/factory')
+    getRepositories.mockReturnValue(mockRepos)
+
+    const { getSessionUserId } = require('@/lib/auth/session')
+    getSessionUserId.mockResolvedValue('user-123')
+  })
+
+  it('should return characters list', async () => {
+    const characters = [createMockCharacter(), createMockCharacter()]
+    mockRepos.charactersRepository.findAll = jest.fn().mockResolvedValue(characters)
+
+    const request = new NextRequest('http://localhost:3000/api/v1/characters')
+    const response = await GET(request)
+
+    expect(response.status).toBe(200)
+    const data = await response.json()
+    expect(data).toEqual({ characters })
+  })
+})
+```
+
+### Testing React Hooks
+
+```typescript
+import { renderHook, act, waitFor } from '@testing-library/react'
+import { useDialogState } from '@/hooks/useDialogState'
+
+describe('useDialogState', () => {
+  it('should initialize with closed state', () => {
+    const { result } = renderHook(() => useDialogState())
+    expect(result.current.isOpen).toBe(false)
+  })
+
+  it('should open and close dialog', () => {
+    const { result } = renderHook(() => useDialogState())
+
+    act(() => {
+      result.current.open()
+    })
+    expect(result.current.isOpen).toBe(true)
+
+    act(() => {
+      result.current.close()
+    })
+    expect(result.current.isOpen).toBe(false)
+  })
+})
+```
+
+### Testing React Components
+
+```typescript
+import { render, screen, fireEvent } from '@testing-library/react'
+import { CharacterCard } from '@/components/characters/CharacterCard'
+import { createMockCharacter } from '../fixtures/test-factories'
+
+describe('CharacterCard', () => {
+  it('should render character name', () => {
+    const character = createMockCharacter({ name: 'Test Character' })
+    render(<CharacterCard character={character} />)
+    
+    expect(screen.getByText('Test Character')).toBeInTheDocument()
+  })
+
+  it('should call onSelect when clicked', () => {
+    const character = createMockCharacter()
+    const onSelect = jest.fn()
+    
+    render(<CharacterCard character={character} onSelect={onSelect} />)
+    
+    fireEvent.click(screen.getByRole('button'))
+    expect(onSelect).toHaveBeenCalledWith(character.id)
+  })
+})
+```
+
+## Test Organization
+
+### Describe Blocks
+
+Organize tests hierarchically:
+
+```typescript
+describe('SearchService', () => {
+  describe('parseQuery', () => {
+    it('should parse simple query', () => { /* ... */ })
+    it('should handle empty query', () => { /* ... */ })
+    it('should parse with filters', () => { /* ... */ })
+  })
+
+  describe('matchContent', () => {
+    it('should match exact phrase', () => { /* ... */ })
+    it('should be case insensitive', () => { /* ... */ })
+    it('should return null for no match', () => { /* ... */ })
+  })
+})
+```
+
+### Test Naming
+
+Use descriptive names that explain the scenario and expected outcome:
+
+```typescript
+// Good
+it('should return null when chat is not found', () => { /* ... */ })
+it('should throw error when user is not authorized', () => { /* ... */ })
+it('should compress messages when context exceeds threshold', () => { /* ... */ })
+
+// Avoid
+it('works', () => { /* ... */ })
+it('test chat', () => { /* ... */ })
+it('returns data', () => { /* ... */ })
+```
+
+### Setup and Teardown
+
+```typescript
+describe('Module', () => {
+  // Runs once before all tests in this describe block
+  beforeAll(() => {
+    // One-time setup
+  })
+
+  // Runs before each test
+  beforeEach(() => {
+    jest.clearAllMocks()
+  })
+
+  // Runs after each test
+  afterEach(() => {
+    // Cleanup
+  })
+
+  // Runs once after all tests in this describe block
+  afterAll(() => {
+    // Final cleanup
+  })
+})
+```
+
+## Grep-tests
+
+A grep-test reads the source tree and fails when a pattern appears where it should not: a chokepoint fence ("only this module may call that"), a guard ("nothing under here spells that path"), or a ratchet that tolerates known violations and may only shrink. They are how the "one door per decision" rules in CLAUDE.md stay true.
+
+- **Name** the file `*-chokepoint.test.ts`, `*-fence.test.ts` or `*-guard.test.ts`.
+- **List files through [`__tests__/helpers/source-tree.ts`](https://github.com/foundry-9/quilltap-server/blob/main/__tests__/helpers/source-tree.ts)**, never with your own `readdirSync` walk. `readSourceFiles({ roots, extensions?, includeTests?, exclude? })` returns `{ rel, abs, text }` for each file, and `listSourceFiles` returns only the repo-relative paths. The list comes from `git ls-files --cached --others --exclude-standard`, so `.gitignore` is the one ignore list (`node_modules`, `.next`, `coverage`, plugin installs and agent worktrees never appear) and a new file that is not yet staged is still scanned. A test states its roots, its allowlists and its patterns, and nothing else.
+- **Defaults:** `.ts` and `.tsx` files; tests and mocks (`__tests__/`, `__mocks__/`, `*.test.*`, `*.spec.*`) are dropped unless `includeTests: true`. Use `exclude` (repo-relative path prefixes, or patterns tested against the path) to leave out generated or deliberately exempt folders, and `extensions` when the fence covers `.js`, `.mjs` or `.css` too.
+- **Comments:** when a comment could match the pattern (a docblock naming the thing the fence forbids), run the text through `stripComments`. It blanks `//` and block comments outside strings, templates and regular expressions, and keeps the line breaks, so a failure can still cite a line number.
+- **A ratchet** computes `{ file: count }`, keeps its baseline as a literal object in the test file, and passes both to `compareWithBaseline`, which returns `added`, `grown`, `shrunk` and `gone`. The test fails on any non-empty list, naming the files: new or grown violations are fixed; shrunk or gone ones come out of the baseline in the same commit. The baseline always equals the tree. One exception: the layer ratchet (`__tests__/unit/architecture/layering.test.ts`) keeps its baseline in `architecture/baseline.json`, keyed by file edge, because ESLint reads it too ("Layers" in [platform.md](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/rules/platform.md#layers)).
+- **Prove the fence can fail.** A fence that scans nothing passes forever: assert the file count is above a floor, or that a known file is in the list, and add a case that shows the pattern catches what it should.
+- **One walker.** `__tests__/unit/helpers/source-tree.test.ts` fails if another test both walks a directory and reads source under `lib/`, `app/`, `components/`, `hooks/`, `migrations/`, `packages/` or `plugins/`. A test that walks a temporary directory it built, or a folder that is not source, goes on that test's allowlist with a reason. A new grep-test is not an exception.
+
+## Type-checking tests
+
+Jest's SWC transform strips types without checking them, and `tsconfig.json` (what `npx tsc` checks) excludes `__tests__/` and `scripts/`. A second project, [`tsconfig.tests.json`](https://github.com/foundry-9/quilltap-server/blob/main/tsconfig.tests.json), checks them, and `npm run typecheck:tests` ([`scripts/typecheck-tests.mjs`](https://github.com/foundry-9/quilltap-server/blob/main/scripts/typecheck-tests.mjs)) runs it.
+
+- **What it checks:** `__tests__/**`, `scripts/**/*.ts`, `jest.setup.ts`, `jest.integration.setup.ts` and the `.d.ts` files under `types/` and `lib/`, with the same settings as the app plus three that match what Jest runs: `@quilltap/plugin-sdk` and its three other entries resolve to their source under `packages/plugin-sdk/src/` (as Jest's `moduleNameMapper` does), every file is a module (`moduleDetection: "force"`), and [`types/jest-dom-globals.d.ts`](https://github.com/foundry-9/quilltap-server/blob/main/types/jest-dom-globals.d.ts) declares the jest-dom matchers on `@jest/globals`'s `expect`. Only errors in files under `__tests__/` and `scripts/` count. Errors elsewhere are listed as "not counted": `lib/` and the rest of the app are `npx tsc`'s job, and plugin sources are checked by `npm run build:plugins`.
+- **The baseline:** [`scripts/typecheck-tests.baseline.json`](https://github.com/foundry-9/quilltap-server/blob/main/scripts/typecheck-tests.baseline.json) is empty (`{}`) since 2026-12-12: every test file type-checks. It held the errors the tests had when the check arrived, as `{ "<file>": { "TSnnnn": count } }`, with no line numbers, and the check passes only when the counts equal it exactly, so today any type error in a test fails it.
+- **A new error** (any count above the baseline, or a file or code not in it) fails with `baseline N, now M`, every diagnostic of that code in that file, and "Fix the new error. The baseline only shrinks." Fix it; don't raise the baseline.
+- **A fixed error** also fails: the baseline is stale. Run `npm run typecheck:tests -- --update` and commit the baseline with the fix. `--update` only lowers counts and removes entries; it refuses, writing nothing, if any count would rise or a new file or code would appear.
+- **Moving a test file** is the one reason to raise an entry by hand: move its entry to the new path in the same commit, so the change is visible in review.
+- **Where it runs:** `/commit` step 7, CI's Lint job and the release checklist's verify step. It is not part of `npm run lint`. It takes about 23 seconds cold and 4 seconds warm (`tsconfig.tests.tsbuildinfo`, ignored by git, keeps the incremental state).
+- Every test file must type-check cleanly; the baseline is empty and stays empty. Never fix a test type error with `@ts-ignore`, `@ts-expect-error` or `any`: type the mock (`jest.mocked`, `jest.fn<typeof fn>()`), build fixtures with the factories in `__tests__/unit/lib/fixtures/test-factories.ts`, and where a test passes a value the types forbid on purpose (a legacy or malformed shape), type it once as a named constant with a comment. How the baseline was burned down is in [the 4.17 gates spec](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/features/complete/refactor-4-17-gates-and-tooling.md) §9.
+
+## Running Tests
+
+### NPM Scripts
+
+```bash
+# Run the unit suite, then the integration suites
+npm test
+
+# Run the unit suite only (pass a path or pattern after --)
+npm run test:unit
+
+# Run tests in watch mode
+npm run test:watch
+
+# Run tests with coverage
+npm run test:coverage
+
+# Run specific test file
+npm run test:unit -- search.service.test.ts
+
+# Run tests matching pattern
+npm run test:unit -- --testNamePattern="should parse query"
+
+# Run integration tests
+npm run test:integration
+
+# Type-check __tests__/ and scripts/ against the baseline
+npm run typecheck:tests
+```
+
+### Pre-commit Hook
+
+The `.githooks/pre-commit` hook runs no lint, tests or type-check. It has four steps:
+1. Stops the Node processes running from this checkout (the dev server among them)
+2. Removes the `.next` directory
+3. Stops watchman watching this repository
+4. Refreshes `package-lock.json` (`npm install --package-lock-only`), regenerates the plugin manifest schema, rebuilds the plugins, and stages the lockfile, `package.json`, `README.md`, `packages/quilltap/package.json`, the schema and `plugins/`
+
+A docs-only commit (`/commit docs-only`, or any `/commit` whose staged files `scripts/docs-only.sh --staged` passes) skips the hook with `--no-verify` and runs only the spelling sweep, so the hook can't stage another session's `plugins/` or `package.json` changes into it.
+
+The checks run in [`/commit`](https://github.com/foundry-9/quilltap-server/blob/main/.claude/commands/commit.md) step 7 and in CI. Which gate runs where is in the Gates table in [workflow.md](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/rules/workflow.md#gates).
+
+### Debugging Tests
+
+```bash
+# Run with verbose output
+npm test -- --verbose
+
+# Run single test file with debugging
+node --inspect-brk node_modules/.bin/jest search.service.test.ts
+
+# Use VSCode debugger
+# Add breakpoint, press F5, select "Jest Current File"
+```
+
+## Coverage
+
+### Viewing Coverage
+
+```bash
+# Generate coverage report
+npm run test:coverage
+
+# View HTML report
+open coverage/lcov-report/index.html
+```
+
+### Coverage Reports
+
+Coverage data is generated in multiple formats:
+
+- **Text**: Displayed in terminal
+- **LCOV**: `coverage/lcov.info` (for CI tools)
+- **JSON**: `coverage/coverage-summary.json`
+- **HTML**: `coverage/lcov-report/index.html` (detailed browser view)
+
+### Current Coverage Goals
+
+Quilltap does not currently enforce coverage thresholds, allowing flexibility during rapid development. However, these informal targets guide our testing:
+
+- **Critical paths** (services, API layer): Aim for 80-85%
+- **Business logic** (utilities, repositories): Aim for 70-80%
+- **Components**: Aim for 60-70%
+- **Global**: Aim for 70%+
+
+## Best Practices
+
+### 1. Test Behavior, Not Implementation
+
+```typescript
+// Good - tests the behavior
+it('should return formatted time string', () => {
+  const result = formatTime(1000)
+  expect(result).toBe('1s')
+})
+
+// Avoid - tests implementation details
+it('should call Date constructor', () => {
+  formatTime(1000)
+  expect(Date).toHaveBeenCalled() // Too coupled to implementation
+})
+```
+
+### 2. Use Factories for Test Data
+
+```typescript
+// Good - uses factory
+const character = createMockCharacter({ name: 'Test' })
+
+// Avoid - manual construction
+const character = {
+  id: 'char-123',
+  userId: 'user-123',
+  name: 'Test',
+  description: '',
+  createdAt: new Date(),
+  updatedAt: new Date(),
+  // ... 20 more required fields
+}
+```
+
+### 3. Keep Tests Independent
+
+```typescript
+// Good - each test is isolated
+describe('CharacterService', () => {
+  beforeEach(() => {
+    mockRepos = createMockUserRepositories()
+  })
+
+  it('test 1', () => { /* uses fresh mockRepos */ })
+  it('test 2', () => { /* uses fresh mockRepos */ })
+})
+
+// Avoid - tests depend on each other
+let sharedCharacter: Character
+it('should create character', () => {
+  sharedCharacter = await createCharacter()
+})
+it('should update character', () => {
+  await updateCharacter(sharedCharacter.id) // Depends on previous test
+})
+```
+
+### 4. Test Edge Cases
+
+```typescript
+describe('parseQuery', () => {
+  it('should parse normal query', () => { /* ... */ })
+  
+  // Edge cases
+  it('should handle empty string', () => { /* ... */ })
+  it('should handle null', () => { /* ... */ })
+  it('should handle undefined', () => { /* ... */ })
+  it('should handle very long input', () => { /* ... */ })
+  it('should handle special characters', () => { /* ... */ })
+})
+```
+
+### 5. Clear Assertions
+
+```typescript
+// Good - specific assertions
+expect(result).toEqual({ id: 'chat-123', name: 'Test Chat' })
+expect(mockFunction).toHaveBeenCalledWith('expected-arg')
+
+// Avoid - vague assertions
+expect(result).toBeTruthy()
+expect(mockFunction).toHaveBeenCalled()
+```
+
+### 6. Mock External Dependencies Only
+
+```typescript
+// Good - only mocks external dependencies
+jest.mock('@/lib/mongodb/client') // External
+jest.mock('openai') // External
+
+// Avoid - mocking the module under test
+jest.mock('@/lib/services/search.service') // This is what we're testing!
+```
+
+### 7. Use Descriptive Test Data
+
+```typescript
+// Good - clear what's being tested
+const query = 'search term'
+const emptyQuery = ''
+const longQuery = 'a'.repeat(1000)
+
+// Avoid - unclear test data
+const q = 'test'
+const q2 = ''
+const q3 = 'aaaaaaa...'
+```
+
+## Common Patterns by Module Type
+
+### Testing Services
+
+Focus on business logic, error handling, and repository interactions:
+
+```typescript
+import { createMockUserRepositories, configureFindById } from '../fixtures/mock-repositories'
+
+describe('ChatService', () => {
+  let mockRepos: ReturnType<typeof createMockUserRepositories>
+
+  beforeEach(() => {
+    mockRepos = createMockUserRepositories()
+  })
+
+  it('should filter chats by excluded tags', () => { /* ... */ })
+  it('should throw error when chat not found', () => { /* ... */ })
+  it('should log warning when cache miss', () => { /* ... */ })
+})
+```
+
+### Testing Utilities
+
+Focus on input/output transformations and edge cases:
+
+```typescript
+describe('formatTime', () => {
+  it('should format seconds', () => {
+    expect(formatTime(30)).toBe('30s')
+  })
+
+  it('should format minutes and seconds', () => {
+    expect(formatTime(90)).toBe('1m 30s')
+  })
+
+  it('should handle zero', () => {
+    expect(formatTime(0)).toBe('0s')
+  })
+
+  it('should handle negative values', () => {
+    expect(formatTime(-10)).toBe('0s')
+  })
+})
+```
+
+### Testing API Routes
+
+Focus on authentication, authorization, request/response formats:
+
+```typescript
+import { NextRequest } from 'next/server'
+import { POST } from '@/app/api/v1/characters/route'
+
+jest.mock('@/lib/auth/session')
+jest.mock('@/lib/repositories/factory')
+
+describe('POST /api/v1/characters', () => {
+  it('should create character', async () => { /* ... */ })
+  it('should return 401 when not authenticated', async () => { /* ... */ })
+  it('should validate required fields', async () => { /* ... */ })
+  it('should use action dispatch for sub-actions', async () => { /* ... */ })
+})
+```
+
+### Testing Hooks
+
+Focus on state management, side effects, cleanup:
+
+```typescript
+import { renderHook, act } from '@testing-library/react'
+
+describe('useAsyncOperation', () => {
+  it('should track loading state', async () => {
+    const { result } = renderHook(() => useAsyncOperation())
+    
+    expect(result.current.loading).toBe(false)
+    
+    act(() => {
+      result.current.execute(async () => {})
+    })
+    
+    expect(result.current.loading).toBe(true)
+  })
+})
+```
+
+### Testing Components
+
+Focus on rendering, user interactions, accessibility:
+
+```typescript
+import { render, screen, fireEvent } from '@testing-library/react'
+
+describe('ChatInput', () => {
+  it('should render textarea', () => {
+    render(<ChatInput onSend={jest.fn()} />)
+    expect(screen.getByRole('textbox')).toBeInTheDocument()
+  })
+
+  it('should call onSend with message', () => {
+    const onSend = jest.fn()
+    render(<ChatInput onSend={onSend} />)
+    
+    const input = screen.getByRole('textbox')
+    fireEvent.change(input, { target: { value: 'Hello' } })
+    fireEvent.click(screen.getByText('Send'))
+    
+    expect(onSend).toHaveBeenCalledWith('Hello')
+  })
+})
+```
+
+## Troubleshooting
+
+### Common Issues
+
+#### ESM Module Errors
+
+If you see "Cannot use import statement outside a module":
+
+1. Check `jest.config.ts` has correct `transformIgnorePatterns`
+2. Add the package to the transform ignore patterns if needed
+
+#### MongoDB Mock Issues
+
+If MongoDB mocks aren't working:
+
+1. Verify [jest.setup.ts](https://github.com/foundry-9/quilltap-server/blob/main/docs/jest.setup.ts) is being loaded
+2. Check the mock is defined before the test imports the module
+3. Clear the Jest cache: `npx jest --clearCache`
+
+#### Type Errors in Tests
+
+TypeScript strict mode applies to tests. Common fixes:
+
+```typescript
+// Add type assertions
+const result = someFunction() as SomeType
+
+// Use non-null assertion when you know it's safe
+const value = maybeUndefined!
+
+// Provide explicit types
+const mock = jest.fn<ReturnType, Parameters>()
+```
+
+#### Async Test Timeouts
+
+If tests timeout on async operations:
+
+```typescript
+// Increase timeout for specific test
+it('should complete long operation', async () => {
+  // Test code
+}, 10000) // 10 second timeout
+
+// Or set timeout for all tests in describe
+describe('SlowModule', () => {
+  jest.setTimeout(10000)
+  
+  it('test 1', async () => { /* ... */ })
+})
+```
+
+#### Component Tests That Pass Locally and Time Out on CI
+
+The GitHub Actions runner is roughly two to three times slower than a
+developer Mac on jsdom component tests (the theme-editor folder: about 9 s
+locally, 20 s or more on CI). A test with no margin passes on your machine
+and fails in CI. Two rules come out of this:
+
+1. **Scope accessible-name queries to the part of the tree the test is about.**
+   In jsdom, `getByLabelText` and `getByRole(..., { name })` resolve each
+   candidate's label by walking the whole document, so a document-wide query
+   over a form with hundreds of labelled controls is roughly cubic. Query
+   inside the row, panel or toolbar instead, with `within(...)` or a helper
+   such as `__tests__/helpers/theme-editor-queries.ts`. Doing this took the
+   theme-editor tests from 85 s to 8 s.
+
+2. **Give a wait an explicit timeout when what it waits for comes after more
+   than one async step.** `findBy*` and `waitFor` give up after 1 second by
+   default. That is enough for one fetch and a render. It is not enough on CI
+   for a chain such as debounced save, then PUT, then operation, then refetch,
+   then re-render. Pass `{ timeout: 4000 }` to those waits, and use the same
+   value as the other tests in the file:
+
+   ```typescript
+   // The click flushes a pending save, runs the operation and re-renders
+   await screen.findByRole('button', { name: 'Begin a stylesheet' }, { timeout: 4000 })
+   ```
+
+   Before you push a new component test, look at every `findBy*` and
+   `waitFor` in it and ask how many async steps each one waits on.
+
+## Resources
+
+### Internal References
+
+- [jest.config.ts](https://github.com/foundry-9/quilltap-server/blob/main/docs/jest.config.ts) - Jest configuration
+- [jest.setup.ts](https://github.com/foundry-9/quilltap-server/blob/main/docs/jest.setup.ts) - Global mocks and setup
+- [test-factories.ts](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/__tests__/unit/lib/fixtures/test-factories.ts) - Test data factories
+- [mock-repositories.ts](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/__tests__/unit/lib/fixtures/mock-repositories.ts) - Repository mocks
+- [__tests__/unit/](https://github.com/foundry-9/quilltap-server/tree/main/docs/developer/__tests__/unit) - Example unit tests
+
+### External Resources
+
+- [Jest Documentation](https://jestjs.io/docs/getting-started)
+- [Testing Library](https://testing-library.com/docs/react-testing-library/intro/)
+- [Jest Matchers](https://jestjs.io/docs/expect)
+- [Testing Best Practices](https://testingjavascript.com/)
+
+---
+
+**Last Updated**: 2026-11-16  
+**Maintainer**: Foundry-9 LLC
