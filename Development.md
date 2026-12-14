@@ -496,7 +496,7 @@ links to it. See [rules/workflow.md](https://github.com/foundry-9/quilltap-serve
 ## The GitHub wiki
 
 The [wiki](https://github.com/foundry-9/quilltap-server/wiki) carries a one-way copy of the developer
-guides. `WIKI_PAGES` in [`scripts/sync-wiki.ts`](https://github.com/foundry-9/quilltap-server/blob/main/scripts/sync-wiki.ts) lists the mirrored pages,
+guides and the feature specs. `WIKI_PAGES` in [`scripts/sync-wiki.ts`](https://github.com/foundry-9/quilltap-server/blob/main/scripts/sync-wiki.ts) lists the mirrored guides,
 their wiki names and the sidebar sections; the `Wiki sync` workflow
 (`.github/workflows/wiki-sync.yml`) runs it on every push to `main` that touches `docs/developer/` and
 pushes the result to the wiki. It can also be run by hand from the Actions tab.
@@ -511,6 +511,12 @@ pushes the result to the wiki. It can also be run by hand from the Actions tab.
   touched.
 - **The Home page** is [README.md](Home) in this folder, the index of the developer docs. Add a new
   guide to it as well as to `WIKI_PAGES`.
+- **Feature specs publish themselves.** Every `.md` file in [features/](https://github.com/foundry-9/quilltap-server/tree/main/docs/developer/features) and
+  `features/complete/` is mirrored without being listed (`featurePages`): the roadmap as `Roadmap`,
+  each spec as `Feature-<file name>` under the sidebar's **Features** or **Completed features**
+  section, titled by its first `# ` heading less any `Feature:` prefix. The page name ignores the
+  folder, so a spec keeps its wiki URL when it moves to `complete/`. A new spec goes up on the next
+  push to `main`; a deleted one comes down.
 - **To publish another guide,** add it to `WIKI_PAGES`. To try a change locally, clone the wiki and run
   `npx tsx scripts/sync-wiki.ts <wiki-checkout>`; it only writes files.
 
@@ -523,4 +529,4 @@ pushes the result to the wiki. It can also be run by hand from the Actions tab.
 - [Plugin Developer Guide](https://github.com/foundry-9/quilltap-server/blob/main/plugins/README.md) - Creating plugins
 - [Database Encryption](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/DATABASE_ENCRYPTION.md) - ChaCha20-Poly1305 encryption architecture, .dbkey file management, and passphrase handling
 - [Background Jobs Child Process](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/BACKGROUND_JOBS_CHILD.md) - Child process architecture, IPC protocol, per-database write partitioning, and handler audit
-- [Roadmap](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/features/ROADMAP.md) - Planned features
+- [Roadmap](Roadmap) - Planned features

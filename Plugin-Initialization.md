@@ -3,7 +3,7 @@
 
 # How Plugins Load (contract 1)
 
-This document describes how Quilltap finds, checks, loads and unloads plugins. It follows the code in `lib/plugins/`, `lib/cli-core/plugins/` and `lib/startup/`. For the manifest itself see [PLUGIN_MANIFEST.md](Plugin-Manifest); for the design and the decisions behind it, [refactor-4-17-plugin-contract.md](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/features/complete/refactor-4-17-plugin-contract.md).
+This document describes how Quilltap finds, checks, loads and unloads plugins. It follows the code in `lib/plugins/`, `lib/cli-core/plugins/` and `lib/startup/`. For the manifest itself see [PLUGIN_MANIFEST.md](Plugin-Manifest); for the design and the decisions behind it, [refactor-4-17-plugin-contract.md](Feature-refactor-4-17-plugin-contract).
 
 ## The short version
 
@@ -185,4 +185,4 @@ Errors are also logged under the contexts `plugin-loader`, `PluginInstaller...` 
 - [PROVIDER_PLUGIN_DEVELOPMENT.md](Provider-Plugin-Development), [TOOL_PLUGIN_DEVELOPMENT.md](Tool-Plugin-Development), [SEARCH_PLUGIN_DEVELOPMENT.md](Search-Plugin-Development), [SYSTEM_PROMPT_PLUGIN_DEVELOPMENT.md](System-Prompt-Plugin-Development)
 - [packages/plugin-sdk/README.md](https://github.com/foundry-9/quilltap-server/blob/main/packages/plugin-sdk/README.md)
 - [lib/plugins/README.md](https://github.com/foundry-9/quilltap-server/blob/main/lib/plugins/README.md): the module map
-- [features/complete/refactor-4-17-plugin-contract.md](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/features/complete/refactor-4-17-plugin-contract.md)
+- [features/complete/refactor-4-17-plugin-contract.md](Feature-refactor-4-17-plugin-contract)
