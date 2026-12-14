@@ -31,7 +31,6 @@
 
 - [Roadmap](Roadmap)
 - [Chat as a character, or run an autonomous room](Feature-new-chat-chat-as-or-autonomous)
-- [The running history, and scene closing](Feature-scene-closing-and-history)
 
 **Completed features**
 
@@ -63,6 +62,7 @@
 - [Refactor 4.17 — Specs from the deep-refactor audit](Feature-refactor-4-17)
 - [The research kit: instance-wide lookup tools and research discipline](Feature-research-kit)
 - [Roleplay Character Latitude](Feature-roleplay-character-latitude)
+- [The running history, and scene closing](Feature-scene-closing-and-history)
 - [Standalone cache: the shell's contract](Feature-standalone-cache-shell-contract)
 - [Field-Aware Guidance for In-Chat Writes to Managed Fields](Feature-vault-4-15-managed-field-write-guidance)
 - [Wardrobe: Import from instructions](Feature-wardrobe-import-from-instructions)
