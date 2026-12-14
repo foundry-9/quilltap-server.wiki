@@ -30,7 +30,6 @@
 **Features**
 
 - [Roadmap](Roadmap)
-- [Chat as a character, or run an autonomous room](Feature-new-chat-chat-as-or-autonomous)
 
 **Completed features**
 
@@ -39,6 +38,7 @@
 - [Emoji fields and SVG glyphs — shortcodes in every emoji field, and an SVG wherever an emoji stands for a thing](Feature-emoji-fields-and-svg-glyphs)
 - [Background jobs: priority lanes](Feature-jobs-4-15-priority-lanes)
 - [Native share: the shell's contract](Feature-native-share-shell-contract)
+- [Chat as a character, or run an autonomous room](Feature-new-chat-chat-as-or-autonomous)
 - [OpenRouter plugin — one Chat Completions path, no callModel()](Feature-openrouter-plugin-chat-completions-streaming)
 - [Pascal: the researched consult and the file effect — Spec](Feature-pascal-researched-consult)
 - [The portrait card — room to read, group badges, progressions under way](Feature-portrait-card-groups-progressions)
