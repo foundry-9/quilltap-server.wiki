@@ -11,6 +11,7 @@ It explains how the system is put together, which rules the code follows and why
 
 | If you want… | Read |
 |---|---|
+| The story behind Quilltap: who makes it and why, its history and the reasoning behind it in the Folio's dispatches, how it keeps your data yours, a tour of each feature, getting started with a provider, the published release notes, and how to take part | [quilltap.ai](https://quilltap.ai/) |
 | To use Quilltap | The in-app help, whose source is [`help/`](https://github.com/foundry-9/quilltap-server/tree/main/help) |
 | What Quilltap can do | [README](https://github.com/foundry-9/quilltap-server/blob/main/README.md) and [FEATURES.md](https://github.com/foundry-9/quilltap-server/blob/main/docs/FEATURES.md) |
 | To install or run it | [DEPLOYMENT.md](https://github.com/foundry-9/quilltap-server/blob/main/docs/DEPLOYMENT.md) and [BACKUP-RESTORE.md](https://github.com/foundry-9/quilltap-server/blob/main/docs/BACKUP-RESTORE.md) |
