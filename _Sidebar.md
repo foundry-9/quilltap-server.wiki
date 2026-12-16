@@ -30,6 +30,7 @@
 **Features**
 
 - [Roadmap](Roadmap)
+- [Places and coordinates — one way to say where anything is](Feature-places-and-coordinates)
 
 **Completed features**
 
