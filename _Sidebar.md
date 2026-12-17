@@ -30,6 +30,11 @@
 **Features**
 
 - [Roadmap](Roadmap)
+- [Mobile web interface 1 — Foundations: what every touch device needs](Feature-mobile-web-ui-foundations)
+- [Mobile web interface 3 — The phone's screens](Feature-mobile-web-ui-phone-screens)
+- [Mobile web interface 2 — The phone's shell](Feature-mobile-web-ui-phone-shell)
+- [Mobile web interface 4 — Tablets](Feature-mobile-web-ui-tablet)
+- [Quilltap on phones and tablets — the mobile web interface](Feature-mobile-web-ui)
 - [Places and coordinates — one way to say where anything is](Feature-places-and-coordinates)
 
 **Completed features**

@@ -19,7 +19,7 @@ Nothing is under way at present.
 
 ## Next
 
-Nothing is queued at present.
+- **Quilltap on phones and tablets** ([#710](https://github.com/foundry-9/quilltap-server/issues/710)). A phone shell for chatting and reading (one bar, a drawer, a tab switcher), every surface usable by touch on a tablet, and installing to the home screen. Designed in five files, starting at [mobile-web-ui.md](Feature-mobile-web-ui); twenty-seven phases, none started.
 
 ## Later
 
