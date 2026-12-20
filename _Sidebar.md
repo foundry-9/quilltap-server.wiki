@@ -36,6 +36,7 @@
 - [Mobile web interface 4 — Tablets](Feature-mobile-web-ui-tablet)
 - [Quilltap on phones and tablets — the mobile web interface](Feature-mobile-web-ui)
 - [Places and coordinates — one way to say where anything is](Feature-places-and-coordinates)
+- [The Call Board — Staff announcements in a column of their own](Feature-salon-call-board)
 
 **Completed features**
 
