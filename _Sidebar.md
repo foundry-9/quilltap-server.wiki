@@ -30,6 +30,7 @@
 **Features**
 
 - [Roadmap](Roadmap)
+- [The bridge — characters from one instance visit a chat in another](Feature-instance-bridge)
 - [Mobile web interface 1 — Foundations: what every touch device needs](Feature-mobile-web-ui-foundations)
 - [Mobile web interface 3 — The phone's screens](Feature-mobile-web-ui-phone-screens)
 - [Mobile web interface 2 — The phone's shell](Feature-mobile-web-ui-phone-shell)
