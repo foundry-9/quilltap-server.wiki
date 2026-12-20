@@ -1,9 +1,9 @@
-<!-- quilltap-wiki-mirror: docs/developer/features/salon-call-board.md -->
-> This page is mirrored from [`docs/developer/features/salon-call-board.md`](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/features/salon-call-board.md) in the main repository. Edit it there: changes made on the wiki are overwritten by the next sync.
+<!-- quilltap-wiki-mirror: docs/developer/features/complete/salon-call-board.md -->
+> This page is mirrored from [`docs/developer/features/complete/salon-call-board.md`](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/features/complete/salon-call-board.md) in the main repository. Edit it there: changes made on the wiki are overwritten by the next sync.
 
 # The Call Board — Staff announcements in a column of their own
 
-**Status:** Designed 2026-12-19. Not built. Tracked by #780.
+**Status:** Built 2026-12-19 (4.21-dev). Tracked by #780. One addition made while building, at the owner's request: an entry for a Librarian document change, or any announcement that shows a diff, has an **Open larger** button that shows the same body in a wide dialog (`offersWideView`, `CallBoardDialog`, shared with the Ariel terminal's dialog).
 
 Read first: [frontend.md](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/rules/frontend.md) (the narrow layout, accessibility), [themes.md](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/rules/themes.md) (every lint gate named below), [salon-turn.md](https://github.com/foundry-9/quilltap-server/blob/main/docs/developer/rules/salon-turn.md).
 
