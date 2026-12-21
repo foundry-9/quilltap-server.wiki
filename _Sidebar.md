@@ -37,6 +37,12 @@
 - [Mobile web interface 4 — Tablets](Feature-mobile-web-ui-tablet)
 - [Quilltap on phones and tablets — the mobile web interface](Feature-mobile-web-ui)
 - [Places and coordinates — one way to say where anything is](Feature-places-and-coordinates)
+- [5.0 spec 2 — The Angular app](Feature-v5-0-angular)
+- [5.0 spec 4 — Cutover](Feature-v5-0-cutover)
+- [Quilltap 5.0: the runbook](Feature-v5-0-runbook)
+- [5.0 spec 1 — The server leaves Next.js](Feature-v5-0-server)
+- [5.0 spec 3 — The surfaces](Feature-v5-0-surfaces)
+- [Quilltap 5.0 — a Vite-built Node server and an Angular front end](Feature-v5-0)
 
 **Completed features**
 
