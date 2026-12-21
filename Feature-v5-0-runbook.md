@@ -3,7 +3,7 @@
 
 # Quilltap 5.0: the runbook
 
-**Status:** Proposed 2026-12-21, written against `HEAD` = 1d9cf53c1 (4.21.0-dev.15). No row has landed.
+**Status:** Proposed 2026-12-21, written against `HEAD` = 1d9cf53c1 (4.21.0-dev.15). Started 2026-12-21; the ledger in [§4](#4-the-queue) says what has landed.
 
 This is the order in which the [5.0 set](Feature-v5-0) is carried out. The four specs hold 54 phases and lanes; here they are one queue with three opening rows, each row with what it needs and where it stops for the owner. This file is also the ledger: a row is marked here when it lands. How the job runs (briefing a subtask, starting a lane, checking work, when it stops and asks) is in the [`/port-5-0`](https://github.com/foundry-9/quilltap-server/blob/main/.claude/commands/port-5-0.md) command.
 
@@ -59,17 +59,17 @@ Stage 3 needs only V4. It may start as soon as stage 1 is done and run beside st
 
 | Row | What | Needs | Flags | Done |
 |---|---|---|---|---|
-| R0.1 | **The version.** `scripts/update_version.sh --set 5.0.0-dev.0`; the changelog's section heading becomes `5.0-dev` with the 4.21-dev entries kept under it. The first commit of the port. | — | `H` | |
-| R0.2 | **The freeze.** D16 becomes a rule in CLAUDE.md ("Rules for every task") and `docs/developer/rules/frontend.md`. [§9](#9-the-react-drift-list) opens. A check in `npm run lint` (`scripts/check-react-freeze.mjs`) fails when the working tree or the last commit touches `components/`, `hooks/`, `lib/hooks/` or non-API `app/` without a new line in §9. (The roadmap and #710's spec were updated when this set was written.) | R0.1 | `B` | |
-| R0.3 | **The donor.** `scripts/fetch-donor.sh` clones `foundry-9/quilltap-v5` at `c456013d8` into `.donor/`, which is added to `.gitignore`. Proof: it runs in a cloud session. If the session cannot reach the repository, stop: the owner decides between allowing it and committing the donor's `apps/web/src` under a folder that lint and the builds ignore. | R0.1 | `H` | |
+| R0.1 | **The version.** `scripts/update_version.sh --set 5.0.0-dev.0`; the changelog's section heading becomes `5.0-dev` with the 4.21-dev entries kept under it. The first commit of the port. | — | `H` | 2026-12-21, d53551c42 |
+| R0.2 | **The freeze.** D16 becomes a rule in CLAUDE.md ("Rules for every task") and `docs/developer/rules/frontend.md`. [§9](#9-the-react-drift-list) opens. A check in `npm run lint` (`scripts/check-react-freeze.mjs`) fails when the working tree or the last commit touches `components/`, `hooks/`, `lib/hooks/` or non-API `app/` without a new line in §9. (The roadmap and #710's spec were updated when this set was written.) | R0.1 | `B` | 2026-12-21, 1b08d2c0b |
+| R0.3 | **The donor.** `scripts/fetch-donor.sh` clones `foundry-9/quilltap-v5` at `c456013d8` into `.donor/`, which is added to `.gitignore`. Proof: it runs in a cloud session. If the session cannot reach the repository, stop: the owner decides between allowing it and committing the donor's `apps/web/src` under a folder that lint and the builds ignore. | R0.1 | `H` | 2026-12-21, 4dd59eaa5: the script, proved in the owner's checkout. The cloud-session proof is open ([log](#10-log)). |
 
 ### Stage 1 — The server leaves Next
 
 | Row | What | Needs | Flags | Done |
 |---|---|---|---|---|
-| V1 | Web-standard handlers | R0.2 | `n` | |
-| V2 | The router and the bridge, not yet wired | V1 | `n` | |
-| V3 | The flip: `app/api` moves to `server/routes`; the server answers `/api` itself; `proxy.ts` goes | V2 | `B` `!` | |
+| V1 | Web-standard handlers | R0.2 | `n` | 2026-12-21, 02a85345e |
+| V2 | The router and the bridge, not yet wired | V1 | `n` | 2026-12-21, 810341c00 |
+| V3 | The flip: `app/api` moves to `server/routes`; the server answers `/api` itself; `proxy.ts` goes | V2 | `B` `!` | 2026-12-21, the commit ending `(V3)` |
 | V4 | Start-up moves out of `instrumentation.ts` | V3 | `!` | |
 
 ### Stage 2 — Vite, the package, Jest
@@ -204,3 +204,7 @@ Opened by R0.2. One line for every change to `components/`, `hooks/`, `lib/hooks
 *Checkpoint answers, changed decisions, rows struck and why, and anything waiting on the owner, by date.*
 
 - 2026-12-21: the set was written. Seventeen decisions from the owner are in [the index](Feature-v5-0#decisions).
+- 2026-12-21: stage 0 checkpoint. As written. Standing instruction from the owner for stage 0: commit each row once its checks pass.
+- 2026-12-21: R0.3 landed with its proof run in the owner's checkout only: `scripts/fetch-donor.sh` fetched the donor over HTTPS, and lint, tsc and both Jest configurations skip `.donor/`. **Waiting on the owner:** the cloud-session proof. The donor repository is private, and a cloud session starts from the pushed `main`, so it cannot run until the owner pushes `main` and a cloud session is given access to `foundry-9/quilltap-v5`. It must pass before A1 starts in a cloud session or any lane starts; if a cloud session cannot be given access, the owner chooses whether to commit the donor's `apps/web/src` (§6). Stages 1 and 2 do not need it.
+- 2026-12-21: stage 1 checkpoint. As written: all five choices of §8 stand. Standing instruction from the owner for stage 1: commit each row once its checks pass. V3 and V4 are flagged `!` and still wait for the owner's look at the diff.
+- 2026-12-21: V3 built and checked; it waits for the owner's look at the diff (`!`). The second review found that unlocking a start that stopped at the passphrase no longer ran start-up (the unlock route called `instrumentation.ts`'s `register()`, which acts only inside Next's bundles); fixed in the row, with the dev logger's env files and one grep-test's walk. Proofs run: the gate; on V4test a streamed turn, a stopped turn, a 1.5 GB restore upload, both WebSockets and the before-and-after comparison of every route; on a scratch instance a locked start and an unlock. Not run: the production tarball, Docker, the desktop shell (V6). **For the owner:** `npm run dev` no longer reloads API code on save until V5; the spec did not say.
